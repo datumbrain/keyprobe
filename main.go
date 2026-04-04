@@ -949,24 +949,50 @@ func main() {
 	fOutput := fs.String("output", "cli", "")
 	fVersion := fs.Bool("version", false, "")
 
-	fs.Parse(os.Args[1:])
+	// Extract the API key (first non-flag argument) so flags can appear anywhere.
+	// String flags like --output consume the next token as their value, so we
+	// must skip those values when hunting for the key.
+	stringFlags := map[string]bool{"output": true}
+	var key string
+	var flagArgs []string
+	rawArgs := os.Args[1:]
+	for i := 0; i < len(rawArgs); i++ {
+		arg := rawArgs[i]
+		if strings.HasPrefix(arg, "--") {
+			name := strings.TrimPrefix(arg, "--")
+			if idx := strings.IndexByte(name, '='); idx >= 0 {
+				// --flag=value form: entirely self-contained
+				flagArgs = append(flagArgs, arg)
+			} else if stringFlags[name] && i+1 < len(rawArgs) {
+				// --flag value form: consume next token as value
+				flagArgs = append(flagArgs, arg, rawArgs[i+1])
+				i++
+			} else {
+				flagArgs = append(flagArgs, arg)
+			}
+		} else if strings.HasPrefix(arg, "-") && len(arg) == 2 {
+			flagArgs = append(flagArgs, arg)
+		} else {
+			if key == "" {
+				key = arg
+			} else {
+				fmt.Fprintln(os.Stderr, red("error: unexpected argument: "+arg))
+				os.Exit(1)
+			}
+		}
+	}
+	fs.Parse(flagArgs)
 
 	if *fVersion {
 		fmt.Println("keyprobe v" + version)
 		os.Exit(0)
 	}
 
-	args := fs.Args()
-	if len(args) == 0 {
+	if key == "" {
 		fmt.Fprintln(os.Stderr, red("error: API key is required"))
 		usage()
 		os.Exit(1)
 	}
-	if len(args) > 1 {
-		fmt.Fprintln(os.Stderr, red("error: unexpected argument: "+args[1]))
-		os.Exit(1)
-	}
-	key := args[0]
 
 	outputFormat := *fOutput
 	if outputFormat != "json" && outputFormat != "cli" {

@@ -67,7 +67,7 @@ Capabilities:
 **JSON**
 
 ```sh
-keyprobe <key> --output json
+keyprobe --output json <key>
 ```
 
 ```json

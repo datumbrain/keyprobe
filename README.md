@@ -7,7 +7,7 @@ Supports Anthropic, OpenAI, Google Gemini, Mistral, Groq, Cohere, Together AI, P
 ## Install
 
 ```sh
-go install github.com/datumbrain/keyprob@latest
+go install github.com/datumbrain/keyprobe@latest
 ```
 
 Or build from source:
@@ -15,34 +15,34 @@ Or build from source:
 ```sh
 git clone https://github.com/datumbrain/keyprobe
 cd keyprobe
-go build -o testapikey .
+go build -o keyprobe .
 ```
 
 ## Usage
 
 ```
-testapikey <api-key> [flags]
+keyprobe <api-key> [flags]
 ```
 
 Provider is auto-detected from the key prefix. Use a `--<provider>` flag to override.
 
 ```sh
-testapikey sk-ant-api03-...       # Anthropic (auto-detected)
-testapikey sk-proj-...            # OpenAI (auto-detected)
-testapikey AIzaSy...              # Gemini (auto-detected)
+keyprobe sk-ant-api03-...       # Anthropic (auto-detected)
+keyprobe sk-proj-...            # OpenAI (auto-detected)
+keyprobe AIzaSy...              # Gemini (auto-detected)
 
-testapikey <key> --anthropic
-testapikey <key> --openai
-testapikey <key> --gemini
-testapikey <key> --mistral
-testapikey <key> --groq
-testapikey <key> --cohere
-testapikey <key> --together
-testapikey <key> --perplexity
-testapikey <key> --deepseek
-testapikey <key> --xai
-testapikey <key> --huggingface
-testapikey <key> --replicate
+keyprobe --anthropic <key>
+keyprobe --openai <key>
+keyprobe --gemini <key>
+keyprobe --mistral <key>
+keyprobe --groq <key>
+keyprobe --cohere <key>
+keyprobe --together <key>
+keyprobe --perplexity <key>
+keyprobe --deepseek <key>
+keyprobe --xai <key>
+keyprobe --huggingface <key>
+keyprobe --replicate <key>
 ```
 
 ## Output
@@ -67,7 +67,7 @@ Capabilities:
 **JSON**
 
 ```sh
-testapikey <key> --output json
+keyprobe <key> --output json
 ```
 
 ```json

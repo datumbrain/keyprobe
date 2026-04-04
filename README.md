@@ -1,5 +1,7 @@
 # keyprobe
 
+[![Go Report Card](https://goreportcard.com/badge/github.com/datumbrain/keyprobe)](https://goreportcard.com/report/github.com/datumbrain/keyprobe)
+
 Validate LLM API keys and probe which capabilities are accessible — from the terminal.
 
 Supports Anthropic, OpenAI, Google Gemini, Mistral, Groq, Cohere, Together AI, Perplexity, DeepSeek, xAI, Hugging Face, and Replicate.

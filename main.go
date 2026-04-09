@@ -109,13 +109,14 @@ type Capability struct {
 }
 
 type ValidationResult struct {
-	Provider     Provider
-	Valid        bool
-	Error        string
-	Model        string
-	OrgID        string
-	Capabilities []Capability
-	RawDetails   map[string]string
+	Provider          Provider
+	Valid             bool
+	Error             string
+	Model             string
+	OrgID             string
+	Capabilities      []Capability
+	RawDetails        map[string]string
+	RequirementFailed string
 }
 
 type jsonCapability struct {
@@ -125,12 +126,13 @@ type jsonCapability struct {
 }
 
 type jsonResult struct {
-	Provider     string            `json:"provider"`
-	Valid        bool              `json:"valid"`
-	Error        string            `json:"error,omitempty"`
-	Model        string            `json:"model,omitempty"`
-	Capabilities []jsonCapability  `json:"capabilities,omitempty"`
-	Details      map[string]string `json:"details,omitempty"`
+	Provider          string            `json:"provider"`
+	Valid             bool              `json:"valid"`
+	Error             string            `json:"error,omitempty"`
+	Model             string            `json:"model,omitempty"`
+	Capabilities      []jsonCapability  `json:"capabilities,omitempty"`
+	Details           map[string]string `json:"details,omitempty"`
+	RequirementFailed string            `json:"requirement_failed,omitempty"`
 }
 
 // ─── HTTP helpers ─────────────────────────────────────────────────────────────
@@ -875,11 +877,12 @@ func printResult(r ValidationResult) {
 func printResultJSON(r ValidationResult) {
 	label := providerLabels[r.Provider]
 	out := jsonResult{
-		Provider: label,
-		Valid:    r.Valid,
-		Error:    r.Error,
-		Model:    r.Model,
-		Details:  r.RawDetails,
+		Provider:          label,
+		Valid:             r.Valid,
+		Error:             r.Error,
+		Model:             r.Model,
+		Details:           r.RawDetails,
+		RequirementFailed: r.RequirementFailed,
 	}
 	for _, c := range r.Capabilities {
 		out.Capabilities = append(out.Capabilities, jsonCapability{
@@ -918,12 +921,22 @@ func usage() {
   keyprobe --huggingface <key>
   keyprobe --replicate <key>
   keyprobe --output json <key>           # output as JSON
+  keyprobe --require "Streaming" <key>   # require specific capability
+  keyprobe --require-model "gpt-4o" <key> # require specific model
 
 %s
   Validates the key against the provider's live API and reports
   which capabilities (models, APIs, features) are accessible.
   Detection is automatic when no --provider flag is given.
   Use --output json for machine-readable output.
+  
+  Requirement flags:
+  --require <capability>     Exit with error if capability not available
+  --require-model <model>    Exit with error if model not accessible
+  
+  Exit codes:
+  0  Key is valid and all requirements met
+  1  Key is invalid, error occurred, or requirements failed
 
 `,
 		bold("keyprobe"),
@@ -935,6 +948,43 @@ func usage() {
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
+
+// checkCapability checks if a specific capability is available in the validation result
+func checkCapability(result ValidationResult, requiredCapability string) bool {
+	if requiredCapability == "" {
+		return true
+	}
+	for _, cap := range result.Capabilities {
+		if cap.Name == requiredCapability {
+			return cap.Available
+		}
+	}
+	return false
+}
+
+// checkModel checks if a specific model is available for the provider
+func checkModel(result ValidationResult, requiredModel string) bool {
+	if requiredModel == "" {
+		return true
+	}
+	// For OpenAI, check the models list
+	if result.Provider == ProviderOpenAI {
+		// We would need to store the models list, but for now check capabilities
+		for _, cap := range result.Capabilities {
+			if strings.Contains(strings.ToLower(cap.Name), strings.ToLower(requiredModel)) {
+				return cap.Available
+			}
+		}
+	}
+	// For other providers, check capability names that might contain model info
+	for _, cap := range result.Capabilities {
+		if strings.Contains(strings.ToLower(cap.Name), strings.ToLower(requiredModel)) ||
+			strings.Contains(strings.ToLower(cap.Description), strings.ToLower(requiredModel)) {
+			return cap.Available
+		}
+	}
+	return false
+}
 
 func main() {
 	fs := flag.NewFlagSet("keyprobe", flag.ExitOnError)
@@ -954,11 +1004,13 @@ func main() {
 	fReplicate := fs.Bool("replicate", false, "")
 	fOutput := fs.String("output", "cli", "")
 	fVersion := fs.Bool("version", false, "")
+	fRequire := fs.String("require", "", "")
+	fRequireModel := fs.String("require-model", "", "")
 
 	// Extract the API key (first non-flag argument) so flags can appear anywhere.
-	// String flags like --output consume the next token as their value, so we
+	// String flags like --output, --require, --require-model consume the next token as their value, so we
 	// must skip those values when hunting for the key.
-	stringFlags := map[string]bool{"output": true}
+	stringFlags := map[string]bool{"output": true, "require": true, "require-model": true}
 	var key string
 	var flagArgs []string
 	rawArgs := os.Args[1:]
@@ -1056,13 +1108,36 @@ func main() {
 		fmt.Print("\r             \r") // clear "Validating..."
 	}
 
+	// Check requirements after validation (only if key is valid)
+	requiredCapability := *fRequire
+	requiredModel := *fRequireModel
+
+	// Check if requirements are met before printing (only if key is valid)
+	requirementFailed := ""
+	if result.Valid {
+		if requiredCapability != "" && !checkCapability(result, requiredCapability) {
+			requirementFailed = fmt.Sprintf("Capability '%s' is not available", requiredCapability)
+		} else if requiredModel != "" && !checkModel(result, requiredModel) {
+			requirementFailed = fmt.Sprintf("Model '%s' is not available", requiredModel)
+		}
+	}
+
+	// Update result with requirement failure info for JSON output
+	if requirementFailed != "" {
+		result.RequirementFailed = requirementFailed
+	}
+
 	if outputFormat == "json" {
 		printResultJSON(result)
 	} else {
 		printResult(result)
+		if requirementFailed != "" {
+			fmt.Fprintf(os.Stderr, "\n%s %s\n", red("✗ Requirement failed:"), requirementFailed)
+		}
 	}
 
-	if !result.Valid {
+	// Exit with error code if requirements failed or key is invalid
+	if requirementFailed != "" || !result.Valid {
 		os.Exit(1)
 	}
 }

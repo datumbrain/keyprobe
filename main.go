@@ -39,6 +39,155 @@ func cyan(s string) string   { return colorCyan + s + colorReset }
 func bold(s string) string   { return colorBold + s + colorReset }
 func dim(s string) string    { return colorDim + s + colorReset }
 
+// ─── Capability Requirements System ─────────────────────────────────────────────
+
+// CapabilityAlias maps aliases and fuzzy matches to canonical capability names
+var CapabilityAlias = map[string][]string{
+	"Streaming":                 {"streaming", "stream", "real-time", "realtime", "sse", "server-sent-events"},
+	"Messages API (chat)":       {"messages", "chat", "chat-api", "messages-api", "completion", "completions"},
+	"Embeddings":                {"embeddings", "embedding", "vector", "vectors", "text-embedding"},
+	"Batch API":                 {"batch", "batches", "batch-api", "async", "asynchronous"},
+	"Files API (beta)":          {"files", "file-upload", "documents", "files-api", "file-api"},
+	"Claude Code (CLI)":         {"claude-code", "cli", "command-line", "tool-use"},
+	"DALL-E 3 (image gen)":      {"dall-e", "dalle", "image-gen", "image-generation", "images", "vision"},
+	"Whisper (speech-to-text)":  {"whisper", "speech-to-text", "stt", "audio", "transcription"},
+	"TTS (text-to-speech)":      {"tts", "text-to-speech", "speech", "audio-gen", "voice"},
+	"Assistants API":            {"assistants", "assistant", "agents", "tools", "function-calling"},
+	"Fine-tuning":               {"fine-tuning", "finetune", "training", "custom-models"},
+	"Image generation (Imagen)": {"imagen", "image-gen", "images", "vision"},
+}
+
+// normalizeString for fuzzy matching
+func normalizeString(s string) string {
+	s = strings.ToLower(s)
+	s = strings.ReplaceAll(s, " ", "")
+	s = strings.ReplaceAll(s, "-", "")
+	s = strings.ReplaceAll(s, "_", "")
+	s = strings.ReplaceAll(s, "(", "")
+	s = strings.ReplaceAll(s, ")", "")
+	s = strings.ReplaceAll(s, "+", "")
+	return s
+}
+
+// levenshteinDistance calculates the edit distance between two strings
+func levenshteinDistance(a, b string) int {
+	a, b = strings.ToLower(a), strings.ToLower(b)
+	if len(a) == 0 {
+		return len(b)
+	}
+	if len(b) == 0 {
+		return len(a)
+	}
+	if a == b {
+		return 0
+	}
+
+	// Ensure a is the shorter string
+	if len(a) > len(b) {
+		a, b = b, a
+	}
+
+	prevRow := make([]int, len(b)+1)
+	for i := range prevRow {
+		prevRow[i] = i
+	}
+
+	for i, ca := range a {
+		currRow := []int{i + 1}
+		for j, cb := range b {
+			cost := 0
+			if ca != cb {
+				cost = 1
+			}
+			min := prevRow[j+1] + 1 // deletion
+			if currRow[j]+1 < min {
+				min = currRow[j] + 1 // insertion
+			}
+			if prevRow[j]+cost < min {
+				min = prevRow[j] + cost // substitution
+			}
+			currRow = append(currRow, min)
+		}
+		prevRow = currRow
+	}
+
+	return prevRow[len(b)]
+}
+
+// findBestCapabilityMatch finds the best matching capability using fuzzy matching
+func findBestCapabilityMatch(input string, availableCapabilities []string) (string, bool) {
+	input = normalizeString(input)
+
+	// First try exact matches with aliases
+	for canonical, aliases := range CapabilityAlias {
+		for _, alias := range aliases {
+			if normalizeString(alias) == input {
+				return canonical, true
+			}
+		}
+	}
+
+	// Then try exact matches with capability names
+	for _, cap := range availableCapabilities {
+		if normalizeString(cap) == input {
+			return cap, true
+		}
+	}
+
+	// Fuzzy matching - find closest match
+	bestMatch := ""
+	bestScore := 0.8 // threshold for fuzzy matching
+
+	for _, cap := range availableCapabilities {
+		normalizedCap := normalizeString(cap)
+
+		// Check if input is contained in capability or vice versa
+		if strings.Contains(normalizedCap, input) || strings.Contains(input, normalizedCap) {
+			return cap, true
+		}
+
+		// Calculate similarity score based on levenshtein distance
+		distance := levenshteinDistance(input, normalizedCap)
+		maxLen := max(len(input), len(normalizedCap))
+		similarity := 1.0 - float64(distance)/float64(maxLen)
+
+		if similarity > bestScore {
+			bestScore = similarity
+			bestMatch = cap
+		}
+	}
+
+	if bestMatch != "" {
+		return bestMatch, true
+	}
+
+	// Also check aliases for fuzzy matches
+	for canonical, aliases := range CapabilityAlias {
+		for _, alias := range aliases {
+			normalizedAlias := normalizeString(alias)
+
+			if strings.Contains(normalizedAlias, input) || strings.Contains(input, normalizedAlias) {
+				return canonical, true
+			}
+
+			distance := levenshteinDistance(input, normalizedAlias)
+			maxLen := max(len(input), len(normalizedAlias))
+			similarity := 1.0 - float64(distance)/float64(maxLen)
+
+			if similarity > bestScore {
+				bestScore = similarity
+				bestMatch = canonical
+			}
+		}
+	}
+
+	if bestMatch != "" {
+		return bestMatch, true
+	}
+
+	return "", false
+}
+
 // ─── Provider detection ───────────────────────────────────────────────────────
 
 type Provider string
@@ -921,8 +1070,13 @@ func usage() {
   keyprobe --huggingface <key>
   keyprobe --replicate <key>
   keyprobe --output json <key>           # output as JSON
-  keyprobe --require "Streaming" <key>   # require specific capability
-  keyprobe --require-model "gpt-4o" <key> # require specific model
+
+%s
+  # Requirement validation (with fuzzy matching)
+  keyprobe --require "Streaming" <key>           # require specific capability
+  keyprobe --require-streaming <key>             # short alias (same as above)
+  keyprobe --require "embedings" <key>           # spelling mistakes tolerated
+  keyprobe --require-model "gpt-4o" <key>        # require specific model
 
 %s
   Validates the key against the provider's live API and reports
@@ -932,7 +1086,13 @@ func usage() {
   
   Requirement flags:
   --require <capability>     Exit with error if capability not available
+  --require-<capability>     Short alias for --require (e.g., --require-streaming)
   --require-model <model>    Exit with error if model not accessible
+  
+  Features:
+  • Fuzzy matching: Spelling mistakes are tolerated
+  • Short aliases: Use --require-streaming instead of --require "Streaming"
+  • Auto-suggestion: Shows closest match when capability not found
   
   Exit codes:
   0  Key is valid and all requirements met
@@ -943,6 +1103,7 @@ func usage() {
 		dim("v"+version),
 		bold("Usage:"),
 		bold("Examples:"),
+		bold("Requirements:"),
 		bold("Notes:"),
 	)
 }
@@ -954,8 +1115,22 @@ func checkCapability(result ValidationResult, requiredCapability string) bool {
 	if requiredCapability == "" {
 		return true
 	}
+
+	// Extract available capability names from the result
+	var availableCaps []string
 	for _, cap := range result.Capabilities {
-		if cap.Name == requiredCapability {
+		availableCaps = append(availableCaps, cap.Name)
+	}
+
+	// Use fuzzy matching to find the best match
+	matchedCapability, found := findBestCapabilityMatch(requiredCapability, availableCaps)
+	if !found {
+		return false
+	}
+
+	// Check if the matched capability is available
+	for _, cap := range result.Capabilities {
+		if cap.Name == matchedCapability {
 			return cap.Available
 		}
 	}
@@ -1013,6 +1188,7 @@ func main() {
 	stringFlags := map[string]bool{"output": true, "require": true, "require-model": true}
 	var key string
 	var flagArgs []string
+	var requireAlias string // Store --require-streaming style aliases
 	rawArgs := os.Args[1:]
 	for i := 0; i < len(rawArgs); i++ {
 		arg := rawArgs[i]
@@ -1025,6 +1201,10 @@ func main() {
 				// --flag value form: consume next token as value
 				flagArgs = append(flagArgs, arg, rawArgs[i+1])
 				i++
+			} else if strings.HasPrefix(name, "require-") {
+				// Handle --require-streaming style aliases
+				requireAlias = strings.TrimPrefix(name, "require-")
+				// Don't add to flagArgs since it's not a defined flag
 			} else {
 				flagArgs = append(flagArgs, arg)
 			}
@@ -1044,6 +1224,15 @@ func main() {
 	if *fVersion {
 		fmt.Println("keyprobe v" + version)
 		os.Exit(0)
+	}
+
+	// Handle --require-streaming style aliases
+	if requireAlias != "" {
+		if *fRequire != "" {
+			fmt.Fprintln(os.Stderr, red("error: cannot use both --require and --require-<capability> flags"))
+			os.Exit(1)
+		}
+		*fRequire = requireAlias
 	}
 
 	if key == "" {
@@ -1116,7 +1305,21 @@ func main() {
 	requirementFailed := ""
 	if result.Valid {
 		if requiredCapability != "" && !checkCapability(result, requiredCapability) {
-			requirementFailed = fmt.Sprintf("Capability '%s' is not available", requiredCapability)
+			// Try to find the closest match for suggestion
+			var availableCaps []string
+			for _, cap := range result.Capabilities {
+				availableCaps = append(availableCaps, cap.Name)
+			}
+
+			suggestion := ""
+			if closestMatch, found := findBestCapabilityMatch(requiredCapability, availableCaps); found {
+				suggestion = fmt.Sprintf(" Did you mean '%s'?", closestMatch)
+			} else {
+				// Show general suggestion
+				suggestion = " Use --help to see available options"
+			}
+
+			requirementFailed = fmt.Sprintf("Capability '%s' is not available.%s", requiredCapability, suggestion)
 		} else if requiredModel != "" && !checkModel(result, requiredModel) {
 			requirementFailed = fmt.Sprintf("Model '%s' is not available", requiredModel)
 		}

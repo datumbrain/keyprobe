@@ -49,53 +49,55 @@ keyprobe --replicate <key>
 
 ### Requirement Flags
 
-Validate specific capabilities or models:
+Validate specific capabilities or models with **fuzzy matching** and **short aliases**:
 
 ```sh
-# Require specific capability
-keyprobe --require "Streaming" <key>
-keyprobe --require "Messages API (chat)" <key>
-keyprobe --require "Embeddings" <key>
-keyprobe --require "Batch API" <key>
+# Capability validation
+keyprobe --require-streaming <key>          # Real-time streaming
+keyprobe --require-embeddings <key>         # Vector embeddings  
+keyprobe --require-chat <key>               # Chat completion
+keyprobe --require-assistants <key>         # AI assistants
+keyprobe --require-dall-e <key>             # Image generation
 
-# Require specific model
-keyprobe --require-model "gpt-4o" <key>
-keyprobe --require-model "claude-3-sonnet-20240229" <key>
-keyprobe --require-model "gemini-2.0-flash" <key>
-keyprobe --require-model "llama-3.3-70b-versatile" <key>
+# Model validation
+keyprobe --require-model "gpt-4o" <key>     # Specific model access
+keyprobe --require-model "claude-3-5-sonnet" <key>
 
-# Combine both requirements
-keyprobe --require "Streaming" --require-model "gpt-4o" <key>
-keyprobe --require "Embeddings" --require-model "text-embedding-3-small" <key>
+# Combined validation
+keyprobe --require-streaming --require-model "gpt-4o" <key>
 
-# With provider override
-keyprobe --openai --require "Embeddings" <key>
-keyprobe --anthropic --require-model "claude-3-opus-20240229" <key>
-keyprobe --gemini --require "Text Embeddings" <key>
+# Provider-specific
+keyprobe --anthropic --require-files <key>  # Anthropic files API
+keyprobe --openai --require-whisper <key>   # OpenAI speech-to-text
 
-# JSON output with requirements
-keyprobe --require "Streaming" --output json <key>
-keyprobe --require-model "gpt-4o" --output json <key>
-keyprobe --require "Batch API" --require-model "gpt-4o" --output json <key>
+# Fuzzy matching works too!
+keyprobe --require "streamig" <key>         # Matches "Streaming"
+keyprobe --require "embedings" <key>        # Matches "Embeddings"
 ```
 
 ### Common Use Cases
 
 ```sh
-# Validate streaming capability for real-time applications
-keyprobe --require "Streaming" sk-ant-api03-...
+# Real-time applications
+keyprobe --require-streaming sk-ant-api03-...
 
-# Ensure GPT-4o access for advanced reasoning
-keyprobe --openai --require-model "gpt-4o" sk-proj-...
+# Vector search & RAG
+keyprobe --require-embeddings sk-proj-...
 
-# Check embedding capabilities for vector search
-keyprobe --require "Embeddings" sk-proj-...
+# Advanced reasoning models
+keyprobe --require-model "gpt-4o" sk-proj-...
 
-# Validate Claude Sonnet access with streaming
-keyprobe --anthropic --require "Streaming" --require-model "claude-3-sonnet-20240229" sk-ant-api03-...
+# Production deployment
+keyprobe --require-chat --require-streaming sk-proj-...
 
-# Comprehensive validation for production deployment
-keyprobe --require "Messages API (chat)" --require "Streaming" --require "Batch API" sk-proj-...
+# Multi-modal AI
+keyprobe --require-dall-e --require-whisper sk-proj-...
+
+# AI assistants & agents
+keyprobe --require-assistants sk-proj-...
+
+# Spelling mistakes work too!
+keyprobe --require "streamig" sk-ant-api03-...
 ```
 
 ## Output
@@ -134,6 +136,23 @@ keyprobe --output json <key>
   ]
 }
 ```
+
+
+## ⚡ Short Aliases
+No quotes needed for common capabilities:
+
+```bash
+keyprobe --require-streaming <key>        # --require "Streaming"
+keyprobe --require-embeddings <key>       # --require "Embeddings"
+keyprobe --require-chat <key>             # --require "Messages API (chat)"
+keyprobe --require-batch <key>            # --require "Batch API"
+keyprobe --require-files <key>            # --require "Files API (beta)"
+keyprobe --require-assistants <key>       # --require "Assistants API"
+keyprobe --require-dall-e <key>           # --require "DALL-E 3 (image gen)"
+keyprobe --require-whisper <key>          # --require "Whisper (speech-to-text)"
+keyprobe --require-fine-tuning <key>      # --require "Fine-tuning"
+```
+
 
 ## Exit codes
 
@@ -301,20 +320,30 @@ KeyProbe integrates seamlessly with GitHub Actions for automated API key validat
 ### Common CI/CD Scenarios
 
 ```yaml
-# Example: Require streaming for real-time features
+# Example: Require streaming for real-time features (using short alias)
 - name: Validate Streaming Capability
   run: |
-    ./keyprobe --require "Streaming" "$LLM_API_KEY"
+    ./keyprobe --require-streaming "$LLM_API_KEY"
 
 # Example: Require specific model for production
 - name: Validate Production Model
   run: |
     ./keyprobe --require-model "gpt-4o" "$LLM_API_KEY"
 
-# Example: Comprehensive validation
+# Example: Comprehensive validation with short aliases
 - name: Validate All Requirements
   run: |
-    ./keyprobe --require "Streaming" --require-model "gpt-4o" "$LLM_API_KEY"
+    ./keyprobe --require-streaming --require-model "gpt-4o" "$LLM_API_KEY"
+
+# Example: Multiple capabilities validation
+- name: Validate Multiple Capabilities
+  run: |
+    ./keyprobe --require-chat --require-embeddings --require-assistants "$LLM_API_KEY"
+
+# Example: Provider-specific validation
+- name: Validate Anthropic Features
+  run: |
+    ./keyprobe --anthropic --require-streaming --require-files "$LLM_API_KEY"
 ```
 
 ### Requirements

@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keyprobe: check whether an LLM API key works</title>
+<meta name="description" content="keyprobe is a CLI that checks whether an LLM API key is genuine, has credit, and which models it can reach. 21 providers, .env scanning, JSON output.">
+<meta property="og:title" content="keyprobe">
+<meta property="og:description" content="Check whether an LLM API key works, and what it can do, from the terminal.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0d1117">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-raised: #161b22;
+    --line: #21262d;
+    --line-strong: #30363d;
+    --text: #c9d1d9;
+    --text-strong: #f0f6fc;
+    --muted: #8b949e;
+    --accent: #3fb950;
+    --accent-soft: rgba(63, 185, 80, 0.12);
+    --red: #f85149;
+    --yellow: #d29922;
+    --cyan: #56d4dd;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --display: "Space Grotesk", system-ui, sans-serif;
+    --body: "Work Sans", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 17px/1.6 var(--body);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--text-strong); text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+  a:hover { text-decoration-color: var(--accent); }
+  code, pre, kbd { font-family: var(--mono); }
+  code { font-size: 0.88em; color: var(--text-strong); }
+  h1, h2, h3 { font-family: var(--display); color: var(--text-strong); letter-spacing: -0.02em; margin: 0; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 28px; }
+
+  /* Header */
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .brand { font: 600 18px var(--mono); color: var(--text-strong); text-decoration: none; }
+  .brand span { color: var(--accent); }
+  nav.links { display: flex; gap: 26px; font-size: 15px; }
+  nav.links a { color: var(--muted); text-decoration: none; }
+  nav.links a:hover { color: var(--text-strong); }
+
+  /* Hero */
+  .hero { padding: 84px 0 72px; }
+  .hero-text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: end; margin-bottom: 56px; }
+  .eyebrow { font: 500 13px var(--mono); color: var(--accent); letter-spacing: 0.04em; margin-bottom: 18px; }
+  .hero h1 { font-size: clamp(38px, 4.6vw, 58px); line-height: 1.04; font-weight: 700; }
+  .hero p.lede { color: var(--muted); font-size: 18px; margin: 0 0 26px; }
+  .install {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px;
+    padding: 10px 10px 10px 16px; font: 13.5px var(--mono); color: var(--text-strong);
+  }
+  .install .cmd { min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .install .prompt { color: var(--accent); user-select: none; margin-right: 10px; }
+  .install code { font-size: 13.5px; }
+  .copy {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 7px; border: 1px solid var(--line-strong);
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .copy:hover { color: var(--text-strong); border-color: var(--muted); }
+  .copy svg { width: 16px; height: 16px; }
+  .copy .done { display: none; color: var(--accent); }
+  .copy.copied .idle { display: none; }
+  .copy.copied .done { display: block; }
+  .hero-actions { display: flex; gap: 20px; align-items: center; margin-top: 22px; font-size: 15px; }
+  .hero-actions a { color: var(--muted); }
+  .shot { width: 100%; height: auto; display: block; border-radius: 10px; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8); }
+
+  /* Sections */
+  section { padding: 84px 0; border-top: 1px solid var(--line); }
+  .section-head { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 56px; margin-bottom: 44px; }
+  .section-head h2 { font-size: 34px; line-height: 1.1; }
+  .section-head p { color: var(--muted); margin: 0; max-width: 60ch; }
+  .kicker { font: 500 13px var(--mono); color: var(--muted); margin-bottom: 14px; }
+
+  /* Statuses */
+  .statuses { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .status-row { display: grid; grid-template-columns: 200px 80px 1fr; gap: 24px; padding: 20px 26px; align-items: baseline; }
+  .status-row + .status-row { border-top: 1px solid var(--line); }
+  .status-row .name { font: 500 15px var(--mono); display: flex; align-items: center; gap: 10px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; transform: translateY(-1px); }
+  .status-row .code { font: 14px var(--mono); color: var(--muted); }
+  .status-row .what { color: var(--text); }
+  .g { color: var(--accent); } .g .dot { background: var(--accent); }
+  .y { color: var(--yellow); } .y .dot { background: var(--yellow); }
+  .r { color: var(--red); } .r .dot { background: var(--red); }
+
+  /* Scan rules */
+  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
+  ol.rules { margin: 0; padding: 0; list-style: none; counter-reset: rule; }
+  ol.rules li { counter-increment: rule; display: grid; grid-template-columns: 34px 1fr; gap: 14px; padding: 14px 0; }
+  ol.rules li + li { border-top: 1px solid var(--line); }
+  ol.rules li::before { content: counter(rule); font: 600 15px var(--display); color: var(--accent); }
+  ol.rules strong { color: var(--text-strong); font-weight: 600; }
+  .envfile { background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; }
+  .envfile .bar { font: 13px var(--mono); color: var(--muted); padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  .envfile table { width: 100%; border-collapse: collapse; font: 13.5px var(--mono); }
+  .envfile td { padding: 10px 20px; white-space: nowrap; }
+  .envfile tr + tr td { border-top: 1px solid var(--line); }
+  .envfile .var { color: var(--text-strong); }
+  .envfile .val { color: var(--muted); }
+  .envfile .verdict { text-align: right; }
+  .envfile .why { color: var(--muted); }
+  .skip { color: var(--muted); }
+  .envfile .scroll { overflow-x: auto; }
+
+  /* Providers */
+  .providers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+  .provider { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 16px 20px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .provider .pname { color: var(--text-strong); font-weight: 500; }
+  .provider .fmt { font: 13px var(--mono); color: var(--muted); text-align: right; }
+
+  /* Code blocks */
+  pre.block {
+    margin: 0; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 12px;
+    padding: 22px 24px; font-size: 13.5px; line-height: 1.7; color: var(--text); overflow-x: auto;
+  }
+  pre.block .c { color: var(--muted); }
+  pre.block .p { color: var(--accent); user-select: none; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .two h3 { font-size: 19px; margin-bottom: 8px; }
+  .two p { color: var(--muted); margin: 0 0 18px; font-size: 16px; }
+
+  table.cost { width: 100%; border-collapse: collapse; font-size: 16px; }
+  table.cost th { text-align: left; font: 500 13px var(--mono); color: var(--muted); padding: 0 0 12px; border-bottom: 1px solid var(--line-strong); }
+  table.cost td { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  table.cost td:first-child { color: var(--text-strong); width: 34%; }
+
+  footer { border-top: 1px solid var(--line); padding: 36px 0 56px; color: var(--muted); font-size: 15px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  footer a { color: var(--muted); }
+
+  @media (max-width: 900px) {
+    .hero-text, .section-head, .split, .two { grid-template-columns: 1fr; gap: 32px; }
+    .hero { padding: 56px 0; }
+    section { padding: 60px 0; }
+    .status-row { grid-template-columns: 1fr auto; gap: 6px 16px; }
+    .status-row .what { grid-column: 1 / -1; }
+    nav.links a.hide-sm { display: none; }
+    .providers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><span>$</span> keyprobe</a>
+    <nav class="links">
+      <a class="hide-sm" href="#statuses">Statuses</a>
+      <a class="hide-sm" href="#scan">Scanning</a>
+      <a class="hide-sm" href="#providers">Providers</a>
+      <a href="https://github.com/datumbrain/keyprobe">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="hero">
+      <div class="hero-text">
+      <div>
+        <div class="eyebrow">open source CLI, MIT licensed</div>
+        <h1>Find out if an API key still works, before production does.</h1>
+      </div>
+      <div>
+        <p class="lede">keyprobe asks the provider whether a key is genuine, whether the account still has credit, and which models the key can reach. Point it at a project and it checks every AI key in your .env files.</p>
+        <div class="install">
+          <span class="cmd"><span class="prompt">$</span><code id="install-cmd">go install github.com/datumbrain/keyprobe@latest</code></span>
+          <button class="copy" type="button" aria-label="Copy install command" data-copy="install-cmd">
+            <svg class="idle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+            <svg class="done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          </button>
+        </div>
+        <div class="hero-actions">
+          <span>Requires Go 1.26+</span>
+          <a href="https://github.com/datumbrain/keyprobe#readme">Read the docs</a>
+        </div>
+      </div>
+      </div>
+      <img class="shot" src="scan.svg" width="1148" height="356" alt="Terminal running keyprobe --scan . : nine keys found in .env files, five valid, two with no credit, two invalid">
+    </div>
+  </div>
+
+  <section id="statuses">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="kicker">01 / results</div>
+          <h2>A wrong key and an empty account are different problems.</h2>
+        </div>
+        <p>Most key checkers stop at "it authenticated". keyprobe tells a revoked key apart from an account that ran out of credit, a rate limit and a provider outage, and gives each its own exit code so scripts can react.</p>
+      </div>
+      <div class="statuses">
+        <div class="status-row"><span class="name g"><span class="dot"></span>valid</span><span class="code">exit 0</span><span class="what">The key works.</span></div>
+        <div class="status-row"><span class="name g"><span class="dot"></span>rate_limited</span><span class="code">exit 0</span><span class="what">The key works, but the provider rate limited the check, so some results may be missing.</span></div>
+        <div class="status-row"><span class="name y"><span class="dot"></span>no_quota</span><span class="code">exit 2</span><span class="what">The key is genuine, but the account has no credit or quota left.</span></div>
+        <div class="status-row"><span class="name r"><span class="dot"></span>invalid</span><span class="code">exit 1</span><span class="what">The provider rejected the key: wrong, revoked, expired or disabled.</span></div>
+        <div class="status-row"><span class="name r"><span class="dot"></span>error</span><span class="code">exit 3</span><span class="what">The key could not be checked: network error, provider outage or unknown format.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="detail">
+    <div class="wrap split">
+      <div>
+        <div class="kicker">02 / capabilities</div>
+        <h2 style="font-size:34px;line-height:1.1">What the key can actually reach.</h2>
+        <p style="color:var(--muted);margin:18px 0 0">keyprobe lists the models available to the key, grouped by kind, instead of a fixed list that goes stale. It also shows key type, organization, project, balance and usage where the provider exposes them.</p>
+        <p style="color:var(--muted)">Keys come from an environment variable or stdin, so they stay out of your shell history, and they are masked in all output.</p>
+      </div>
+      <img class="shot" src="single.svg" width="835" height="476" alt="Terminal running keyprobe --env OPENAI_API_KEY: a valid project key with chat, audio, image, embeddings and moderation models, but no video generation or fine-tuning">
+    </div>
+  </section>
+
+  <section id="scan">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="kicker">03 / scanning</div>
+          <h2>Scan a project without leaking its other secrets.</h2>
+        </div>
+        <p><code>keyprobe --scan .</code> walks your .env files, skipping templates and folders like node_modules, and checks keys several at a time. A value is only ever sent to a provider when one of three rules says it belongs there.</p>
+      </div>
+      <div class="split">
+        <ol class="rules">
+          <li><div><strong>It has the provider's own prefix.</strong> <code>sk-ant-</code>, <code>gsk_</code>, <code>tvly-</code> and the like. Short prefixes are matched with their full shape, so a Stripe <code>sk_live_</code> key never goes to ElevenLabs.</div></li>
+          <li><div><strong>Its variable name names the provider.</strong> <code>MISTRAL_API_KEY</code> or <code>COHERE_API_KEY</code>, for providers whose keys have no prefix. Azure OpenAI keys are left alone.</div></li>
+          <li><div><strong>You passed it yourself.</strong> A bare key on the command line or on stdin is checked as given.</div></li>
+        </ol>
+        <div class="envfile">
+          <div class="bar">api/.env</div>
+          <div class="scroll">
+            <table>
+              <tr><td><span class="var">ANTHROPIC_API_KEY</span><span class="val">=sk-ant-api03-…</span></td><td class="verdict"><span class="g">Anthropic</span> <span class="why">prefix</span></td></tr>
+              <tr><td><span class="var">MISTRAL_API_KEY</span><span class="val">=Xk3pQ9…</span></td><td class="verdict"><span class="g">Mistral</span> <span class="why">name</span></td></tr>
+              <tr><td><span class="var">OPENAI_API_KEY</span><span class="val">=sk-or-v1-…</span></td><td class="verdict"><span class="g">OpenRouter</span> <span class="why">prefix wins</span></td></tr>
+              <tr><td><span class="var">DATABASE_URL</span><span class="val">=postgres://…</span></td><td class="verdict skip">skipped</td></tr>
+              <tr><td><span class="var">SESSION_SECRET</span><span class="val">=8f2c1e…</span></td><td class="verdict skip">skipped</td></tr>
+              <tr><td><span class="var">STRIPE_SECRET_KEY</span><span class="val">=sk_live_…</span></td><td class="verdict skip">skipped</td></tr>
+              <tr><td><span class="var">AZURE_OPENAI_API_KEY</span><span class="val">=3c9a…</span></td><td class="verdict skip">skipped</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="providers">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="kicker">04 / providers</div>
+          <h2>21 providers, detected from the key.</h2>
+        </div>
+        <p>Plus any OpenAI-compatible server, such as vLLM, LiteLLM or Ollama, with <code>--base-url</code>. Where formats are shared, keyprobe tries each provider in turn.</p>
+      </div>
+      <div class="providers">
+        <div class="provider"><div class="pname">Anthropic</div><div class="fmt">sk-ant-</div></div>
+        <div class="provider"><div class="pname">OpenAI</div><div class="fmt">sk-proj- · sk-svcacct- · sk-</div></div>
+        <div class="provider"><div class="pname">Google Gemini</div><div class="fmt">AIza</div></div>
+        <div class="provider"><div class="pname">OpenRouter</div><div class="fmt">sk-or-</div></div>
+        <div class="provider"><div class="pname">Mistral AI</div><div class="fmt">32 chars</div></div>
+        <div class="provider"><div class="pname">Groq</div><div class="fmt">gsk_</div></div>
+        <div class="provider"><div class="pname">Cohere</div><div class="fmt">40 chars</div></div>
+        <div class="provider"><div class="pname">Together AI</div><div class="fmt">tgp_v1_</div></div>
+        <div class="provider"><div class="pname">Perplexity</div><div class="fmt">pplx-</div></div>
+        <div class="provider"><div class="pname">DeepSeek</div><div class="fmt">sk- + 32 hex</div></div>
+        <div class="provider"><div class="pname">xAI</div><div class="fmt">xai-</div></div>
+        <div class="provider"><div class="pname">Fireworks AI</div><div class="fmt">fw_</div></div>
+        <div class="provider"><div class="pname">Cerebras</div><div class="fmt">csk-</div></div>
+        <div class="provider"><div class="pname">Hugging Face</div><div class="fmt">hf_</div></div>
+        <div class="provider"><div class="pname">Replicate</div><div class="fmt">r8_</div></div>
+        <div class="provider"><div class="pname">ElevenLabs</div><div class="fmt">sk_ + 48 hex</div></div>
+        <div class="provider"><div class="pname">Voyage AI</div><div class="fmt">pa-</div></div>
+        <div class="provider"><div class="pname">Pinecone</div><div class="fmt">pcsk_</div></div>
+        <div class="provider"><div class="pname">LangSmith</div><div class="fmt">lsv2_</div></div>
+        <div class="provider"><div class="pname">Tavily</div><div class="fmt">tvly-</div></div>
+        <div class="provider"><div class="pname">Firecrawl</div><div class="fmt">fc- + 32 hex</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="use">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="kicker">05 / usage</div>
+          <h2>At your terminal, or in CI.</h2>
+        </div>
+        <p>JSON output and exit codes make it easy to fail a pipeline when a deployment secret has been revoked or has run out of credit.</p>
+      </div>
+      <div class="two">
+        <div>
+          <h3>Everyday use</h3>
+          <p>Read keys from the environment or stdin, scan a project, or get JSON.</p>
+<pre class="block"><span class="p">$ </span>keyprobe --env OPENAI_API_KEY
+<span class="p">$ </span>pbpaste | keyprobe -
+<span class="p">$ </span>keyprobe --scan .
+<span class="p">$ </span>keyprobe --output json --scan .env
+<span class="p">$ </span>keyprobe --base-url http://localhost:8000/v1 \
+    --env VLLM_API_KEY</pre>
+        </div>
+        <div>
+          <h3>GitHub Actions</h3>
+          <p>Any status other than valid fails the step.</p>
+<pre class="block"><span class="c"># .github/workflows/check-keys.yml</span>
+- name: Check API keys
+  run: >
+    go run github.com/datumbrain/keyprobe@latest
+    --env OPENAI_API_KEY --env ANTHROPIC_API_KEY
+  env:
+    OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="cost">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="kicker">06 / cost</div>
+          <h2>Free to run, almost everywhere.</h2>
+        </div>
+        <p>Most checks use free endpoints that only read data. Four providers have no free way to see whether the account has credit, so keyprobe makes one minimal request to each. Keys go only to the provider's official API, in a header, and keyprobe has no telemetry.</p>
+      </div>
+      <table class="cost">
+        <thead><tr><th>Provider</th><th>Request made to check credit</th></tr></thead>
+        <tbody>
+          <tr><td>Anthropic</td><td>One 1-token message on the cheapest Haiku model</td></tr>
+          <tr><td>OpenAI</td><td>One 1-token completion on the cheapest model available</td></tr>
+          <tr><td>Perplexity</td><td>One 1-token <code>sonar</code> request</td></tr>
+          <tr><td>Voyage AI</td><td>One 1-word embedding on <code>voyage-4-lite</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>keyprobe is MIT licensed. Built by <a href="https://github.com/datumbrain">Datum Brain</a>.</span>
+    <span><a href="https://github.com/datumbrain/keyprobe">Source</a> · <a href="https://github.com/datumbrain/keyprobe/releases">Releases</a> · <a href="https://github.com/datumbrain/keyprobe/issues">Issues</a></span>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll(".copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var text = document.getElementById(btn.dataset.copy).textContent;
+      navigator.clipboard.writeText(text).then(function () {
+        btn.classList.add("copied");
+        btn.setAttribute("aria-label", "Copied");
+        setTimeout(function () {
+          btn.classList.remove("copied");
+          btn.setAttribute("aria-label", "Copy install command");
+        }, 1600);
+      });
+    });
+  });
+</script>
+</body>
+</html>

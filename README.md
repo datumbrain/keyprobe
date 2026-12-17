@@ -1,12 +1,30 @@
 # keyprobe
 
+[![Go Reference](https://pkg.go.dev/badge/github.com/datumbrain/keyprobe.svg)](https://pkg.go.dev/github.com/datumbrain/keyprobe)
 [![Go Report Card](https://goreportcard.com/badge/github.com/datumbrain/keyprobe)](https://goreportcard.com/report/github.com/datumbrain/keyprobe)
+[![Release](https://img.shields.io/github/v/release/datumbrain/keyprobe)](https://github.com/datumbrain/keyprobe/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Validate LLM API keys and probe which capabilities are accessible — from the terminal.
+**Check whether an LLM API key works, and what it can do, from the terminal.**
 
-Supports Anthropic, OpenAI (and OpenAI-compatible servers), Google Gemini, OpenRouter, Mistral, Groq, Cohere, Together AI, Perplexity, DeepSeek, xAI, Fireworks, Cerebras, Hugging Face, Replicate, ElevenLabs, Voyage AI, Pinecone, LangSmith, Tavily, and Firecrawl.
+keyprobe detects the provider from the key's format and asks that provider's API whether the key is genuine. It also checks whether the account still has credit and which models the key can reach. Point it at a project and it finds and checks every AI key in your `.env` files.
+
+<p align="center">
+  <img src="docs/scan.svg" alt="keyprobe --scan . checking nine keys found in .env files: five valid, two with no credit, two invalid" width="900">
+</p>
+
+## Features
+
+- **21 providers**, detected from the key format: Anthropic, OpenAI, Gemini, OpenRouter, Mistral, Groq, Cohere, Together, Perplexity, DeepSeek, xAI, Fireworks, Cerebras, Hugging Face, Replicate, ElevenLabs, Voyage, Pinecone, LangSmith, Tavily and Firecrawl. Any OpenAI-compatible server (vLLM, LiteLLM, Ollama) works too.
+- **Distinguishes keys that are wrong from keys that are out of credit.** A revoked key, an empty account, a rate limit and a provider outage each get their own status and exit code.
+- **Shows what the key can reach**: the models available to it, grouped by kind (chat, embeddings, image, audio), plus key type, organization, balance and usage where the provider exposes them.
+- **Checks a whole project at once.** `--scan` walks your `.env` files and checks every AI key it finds, several at a time.
+- **Handles keys carefully.** Keys can come from an environment variable or stdin, so they stay out of shell history. Keys are masked in all output. Values that aren't AI keys are never sent anywhere.
+- **Built for scripts.** It has JSON output and meaningful exit codes, and it's a single static binary with no dependencies.
 
 ## Install
+
+With Go 1.26 or later:
 
 ```sh
 go install github.com/datumbrain/keyprobe@latest
@@ -20,6 +38,23 @@ cd keyprobe
 go build -o keyprobe .
 ```
 
+## Quick start
+
+```sh
+# Check the key in an environment variable (keeps it out of shell history)
+keyprobe --env OPENAI_API_KEY
+
+# Check a key from the clipboard
+pbpaste | keyprobe -
+
+# Check every AI key in this project's .env files
+keyprobe --scan .
+```
+
+<p align="center">
+  <img src="docs/single.svg" alt="keyprobe --env OPENAI_API_KEY reporting a valid project key and the model families it can use" width="820">
+</p>
+
 ## Usage
 
 ```
@@ -29,98 +64,64 @@ keyprobe [flags] --env NAME         # key from an environment variable
 keyprobe [flags] --scan PATH        # keys found in .env files
 ```
 
-The provider is detected from the key format. To set it yourself, use `--provider <name>` or its shorthand `--<name>`.
+| Flag | Description |
+|------|-------------|
+| `--provider <name>`, `--<name>` | Skip detection and use this provider, e.g. `--provider mistral` or `--mistral` |
+| `--env NAME` | Read the key from `$NAME`. Can be repeated |
+| `--scan PATH` | Check keys in a file, or in every `.env` file under a directory. Can be repeated |
+| `--base-url URL` | Check the key against an OpenAI-compatible server |
+| `--concurrency N` | How many keys to check at once (default 4) |
+| `--output json\|cli` | Output format (default `cli`) |
+| `--no-color` | Disable colors. They are also off when `NO_COLOR` is set or output is not a terminal |
+| `--version` | Print the version |
+
+Passing a key as an argument (`keyprobe sk-...`) works, but leaves the key in your shell history and lets other processes see it. Prefer `--env` or stdin.
+
+### Shared key formats
+
+A few providers use the same format. keyprobe tries each one in turn and reports the first that accepts the key:
+
+- `sk-` followed by 32 hex characters: DeepSeek, then OpenAI
+- any other `sk-` key: OpenAI, then DeepSeek
+
+Cohere, Mistral and older Together keys have no prefix and are recognised by length only. When you pass one of them directly, keyprobe still detects it. When scanning, it only picks them up from variables named after the provider, such as `COHERE_API_KEY`.
+
+### OpenAI-compatible servers
 
 ```sh
-keyprobe --env ANTHROPIC_API_KEY       # keeps the key out of shell history and ps
-pbpaste | keyprobe -                   # from the clipboard
-keyprobe sk-proj-...                   # works, but the key lands in shell history
-keyprobe --provider mistral --env MISTRAL_API_KEY
-keyprobe --output json <key>           # machine-readable output
+keyprobe --base-url http://localhost:8000/v1 --env VLLM_API_KEY
 ```
 
-Passing a key as an argument leaves it in your shell history and visible to other processes. Prefer `--env` or stdin.
-
-| Flag | Meaning |
-|------|---------|
-| `--provider <name>`, `--<name>` | Force a provider |
-| `--env NAME` | Read the key from `$NAME` (repeatable) |
-| `--scan PATH` | Check keys in a file, or in every `.env` file under a directory (repeatable) |
-| `--base-url URL` | Check a key against an OpenAI-compatible server (vLLM, LiteLLM, Ollama, ...) |
-| `--concurrency N` | Keys checked at once (default 4) |
-| `--output json\|cli` | Output format (default `cli`) |
-| `--no-color` | Disable colors. Also off when `NO_COLOR` is set or output is not a terminal |
-
-Provider names: `anthropic`, `openai`, `gemini`, `openrouter`, `mistral`, `groq`, `cohere`, `together`, `perplexity`, `deepseek`, `xai`, `fireworks`, `cerebras`, `huggingface`, `replicate`, `elevenlabs`, `voyage`, `pinecone`, `langsmith`, `tavily`, `firecrawl`.
-
-Some formats are shared. A key that is `sk-` followed by 32 hex characters is tried against DeepSeek, then OpenAI; other `sk-` keys are tried against OpenAI, then DeepSeek. The first provider that accepts the key wins.
+The key is checked against the server's `/v1/models`. The server's own models are used for the quota check.
 
 ## Checking many keys
 
-`--scan` reads `.env`, `.env.local`, `prod.env` and similar files. It skips templates (`.env.example`, `.env.sample`, ...) and folders such as `.git`, `node_modules` and `vendor`. Stdin takes the same `NAME=value` lines, or bare keys.
+`--scan` reads `.env`, `.env.local`, `prod.env` and similar files. It skips templates (`.env.example`, `.env.sample`, `.env.template`) and folders such as `.git`, `node_modules`, `vendor` and `dist`. Stdin accepts the same `NAME=value` lines, or bare keys.
+
+A value is sent to a provider only when one of these is true:
+
+1. It has that provider's own prefix (`sk-ant-`, `gsk_`, `tvly-`, ...).
+2. Its variable name names the provider and looks like a credential (`MISTRAL_API_KEY`).
+3. You passed it as a bare key yourself.
+
+Everything else, such as `DATABASE_URL`, `SESSION_SECRET` or a Stripe `sk_live_` key, is skipped and never leaves your machine. `AZURE_OPENAI_*` keys are skipped too, because they don't work against api.openai.com. The skipped values are counted, never printed.
+
+With several keys, the output is a table, or a JSON array with `--output json`. The exit code is the highest code of any key.
+
+## Statuses and exit codes
+
+| Status | Exit code | Meaning |
+|--------|-----------|---------|
+| `valid` | `0` | The key works |
+| `rate_limited` | `0` | The key works, but the provider rate limited the check, so some results may be missing |
+| `no_quota` | `2` | The key is genuine, but the account has no credit or quota left |
+| `invalid` | `1` | The provider rejected the key: wrong, revoked, expired or disabled |
+| `error` | `3` | The key could not be checked: network error, provider outage, unknown format or bad usage |
+
+## JSON output
 
 ```sh
-keyprobe --scan .
-```
-
-```
-SOURCE                 KEY               PROVIDER        STATUS        NOTE
-.env:1                 sk-ant-…x9Qa      Anthropic       valid         Org ID: 3f2a...
-.env:3                 gsk_W…a81c        Groq            invalid       Invalid API Key
-app/.env.local:1       tvly-…7d2e        Tavily          no credit     key has reached its credit limit
-
-3 keys: 1 valid, 1 no credit, 1 invalid
-```
-
-A value is only sent to a provider when one of these holds:
-
-- it has that provider's distinctive prefix (`sk-ant-`, `gsk_`, ...), or
-- its variable name names the provider and looks like a credential (`MISTRAL_API_KEY`), or
-- you passed it as a bare key yourself.
-
-Other secrets in the file, such as `DATABASE_URL` or `SESSION_SECRET`, are skipped and never leave your machine. Keys are masked in all output, including error messages a provider echoes back.
-
-With `--output json`, several keys come out as a JSON array, each with `key` (masked) and `source`.
-
-## What it checks
-
-Each provider is checked through a key-specific endpoint, and capabilities come from the models the key can actually use, grouped by kind (chat, embeddings, image, audio and so on). The full model list is in the JSON output.
-
-Most checks are free. A few spend a negligible amount, because a real request is the only way to see whether the account has credit:
-
-| Provider | Paid request |
-|----------|--------------|
-| Anthropic | one 1-token message on the cheapest Haiku model |
-| OpenAI | one 1-token completion on the cheapest model available |
-| Perplexity | one 1-token `sonar` request (no free endpoint exists) |
-| Voyage AI | one 1-word embedding on `voyage-4-lite` (no free endpoint exists) |
-
-DeepSeek (balance), OpenRouter (credit limit), xAI (blocked team), ElevenLabs (character quota), Tavily (credit usage) and Firecrawl (remaining credits) report credit without spending anything.
-
-## Output
-
-**CLI (default)**
-
-```
-Provider:     Anthropic
-Key:          sk-ant-a…x9Qa
-Key type:     API key
-Status:       ✓ VALID
-Tested:       claude-haiku-4-5-20251001 (1-token message to check credit)
-Org ID:       3f2a...
-
-Capabilities:
-  ✓  Claude Opus                    4 models: claude-opus-4-5-20251101, claude-opus-4-1-20250805, +2 more
-  ✓  Claude Sonnet                  3 models: claude-sonnet-4-5-20250929, claude-sonnet-4-20250514, +1 more
-  ✓  Claude Haiku                   2 models: claude-haiku-4-5-20251001, claude-3-5-haiku-20241022
-  ✓  Batch API                      Asynchronous bulk message processing
-  ✓  Files API                      Upload files to use in messages
-```
-
-**JSON**
-
-```sh
-keyprobe --output json <key>
+keyprobe --output json --env ANTHROPIC_API_KEY
 ```
 
 ```json
@@ -129,68 +130,93 @@ keyprobe --output json <key>
   "provider_id": "anthropic",
   "status": "valid",
   "valid": true,
-  "key": "sk-ant-a…x9Qa",
+  "key": "sk-ant-a…Q7wA",
+  "source": "$ANTHROPIC_API_KEY",
   "key_type": "API key",
   "model": "claude-haiku-4-5-20251001 (1-token message to check credit)",
-  "details": { "org_id": "3f2a..." },
+  "details": { "org_id": "8c1d42e0-5b7a-4f19-9e2c-0d3b6a7f1e54" },
   "capabilities": [
-    { "name": "Claude Haiku", "available": true, "description": "2 models: ..." }
+    { "name": "Claude Opus", "available": true, "description": "3 models: claude-opus-4-5-20251101, ..." },
+    { "name": "Batch API", "available": true, "description": "Asynchronous bulk message processing" }
   ],
-  "models": ["claude-opus-4-5-20251101", "..."]
+  "models": ["claude-opus-4-5-20251101", "claude-sonnet-4-5-20250929", "claude-haiku-4-5-20251001"]
 }
 ```
 
-`status` is one of:
+`valid` is `true` for `valid`, `rate_limited` and `no_quota`, because in all three the key itself is genuine. Use `status` to tell them apart. `tried` lists providers that rejected the key before one accepted it.
 
-| Status | Meaning |
-|--------|---------|
-| `valid` | The key works |
-| `rate_limited` | The key works but was rate limited, so some checks may be incomplete |
-| `no_quota` | The key is genuine but the account has no credit or quota left |
-| `invalid` | The provider rejected the key |
-| `error` | The key could not be checked: network error, unexpected response, or unknown format |
+### In CI
 
-`valid` is `true` for `valid`, `rate_limited` and `no_quota`: the key itself is genuine.
+Fail a pipeline early when a deployment secret has been revoked or has run out of credit:
 
-## Exit codes
-
-| Code | Meaning |
-|------|---------|
-| `0`  | Key is valid (including `rate_limited`) |
-| `1`  | Key is invalid |
-| `2`  | Key is genuine but has no credit or quota |
-| `3`  | Could not verify: network error, unexpected response, unknown format or bad usage |
-
-With several keys, the exit code is the highest code of any key.
+```yaml
+- name: Check API keys
+  run: go run github.com/datumbrain/keyprobe@latest --env OPENAI_API_KEY --env ANTHROPIC_API_KEY
+  env:
+    OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
 
 ## Supported providers
 
-| Provider | Auto-detected format | Key types recognised |
-|----------|----------------------|----------------------|
-| Anthropic | `sk-ant-` | API key, Admin key (`sk-ant-admin01-`), OAuth token (`sk-ant-oat01-`) |
-| OpenAI | `sk-proj-`, `sk-svcacct-`, `sk-admin-`, `sk-` | Project, service account, admin, legacy user key |
-| Google Gemini | `AIza` | |
-| OpenRouter | `sk-or-` | |
-| Groq | `gsk_` | |
-| Replicate | `r8_` | |
-| Hugging Face | `hf_` | Read, write and fine-grained tokens |
-| xAI | `xai-` | |
-| Perplexity | `pplx-` | |
-| Together AI | `tgp_v1_`, or 64 hex characters | |
-| DeepSeek | `sk-` + 32 hex characters | |
-| Fireworks AI | `fw_` | |
-| Cerebras | `csk-` | |
-| ElevenLabs | `sk_` + 48 hex characters | Scoped keys |
-| Voyage AI | `pa-` | |
-| Pinecone | `pcsk_` | |
-| LangSmith | `lsv2_` | Personal access token, service key |
-| Tavily | `tvly-` | |
-| Firecrawl | `fc-` + 32 hex characters | |
-| Cohere | 40 alphanumeric characters | |
-| Mistral | 32 alphanumeric characters | |
+| Provider | Detected format | What it reports |
+|----------|-----------------|-----------------|
+| Anthropic | `sk-ant-` | Models, credit, Batch and Files API. Recognises admin keys (`sk-ant-admin01-`) and OAuth tokens (`sk-ant-oat01-`) |
+| OpenAI | `sk-proj-`, `sk-svcacct-`, `sk-admin-`, `sk-` | Models, quota, org and project, Assistants and fine-tuning. Recognises restricted and admin keys |
+| Google Gemini | `AIza` | Models (Gemini, Imagen, Veo, embeddings, Gemma) |
+| OpenRouter | `sk-or-` | Usage, credit limit and remaining credit |
+| Mistral | 32 alphanumeric characters | Models |
+| Groq | `gsk_` | Models |
+| Cohere | 40 alphanumeric characters | Models by endpoint (chat, embed, rerank) |
+| Together AI | `tgp_v1_`, or 64 hex characters | Models by type |
+| Perplexity | `pplx-` | Access to Sonar |
+| DeepSeek | `sk-` + 32 hex characters | Models and balance |
+| xAI | `xai-` | Models, key name, blocked or disabled status |
+| Fireworks AI | `fw_` | Models |
+| Cerebras | `csk-` | Models |
+| Hugging Face | `hf_` | User, orgs and token role (read, write, fine-grained) |
+| Replicate | `r8_` | Account |
+| ElevenLabs | `sk_` + 48 hex characters | Tier and character quota. Recognises scoped keys |
+| Voyage AI | `pa-` | Embeddings access |
+| Pinecone | `pcsk_` | Indexes |
+| LangSmith | `lsv2_` | Workspaces. Recognises personal access tokens and service keys |
+| Tavily | `tvly-` | Plan, key and plan usage |
+| Firecrawl | `fc-` + 32 hex characters | Remaining credits |
 
-Cohere, Mistral and legacy Together keys have no prefix, so they are only recognised by length. When scanning, they are picked up only from variables named after the provider, such as `COHERE_API_KEY`.
+### What each check costs
+
+Most checks use free endpoints that only read data. Four providers have no free way to see whether the account has credit, so keyprobe makes one minimal request to each:
+
+| Provider | Request |
+|----------|---------|
+| Anthropic | One 1-token message on the cheapest Haiku model |
+| OpenAI | One 1-token completion on the cheapest model available |
+| Perplexity | One 1-token `sonar` request |
+| Voyage AI | One 1-word embedding on `voyage-4-lite` |
+
+## Security and privacy
+
+- Keys are sent only to the provider's official API, or to the `--base-url` you give, and always in a request header, never in a URL.
+- Network errors are stripped of the request URL. Keys are masked in all output, including error messages that echo them back.
+- When scanning, values that don't look like AI keys are never sent anywhere (see [Checking many keys](#checking-many-keys)).
+- keyprobe has no telemetry. It makes no requests other than the checks described above.
+
+## Contributing
+
+Issues and pull requests are welcome. To add a provider:
+
+1. Add a validator, usually 20 to 40 lines. The helpers in `result.go` turn a model list into grouped capabilities, and `classify` in `http.go` turns HTTP responses into statuses.
+2. Register it in `providers.go`: one entry in `registry`, and a rule in `detectRules` if the key has a recognisable format.
+3. Add a name hint in `input.go` so `--scan` finds it in `.env` files.
+4. Add tests in `validators_test.go`. `fakeAPI` serves canned responses, so no real key is needed.
+
+```sh
+go test ./...
+go vet ./...
+```
+
+The terminal images in `docs/` are generated by `python3 scripts/gen-readme-svgs.py`. Edit the sample output there and rerun it after changing the output format.
 
 ## License
 
-MIT
+[MIT](LICENSE) © Datum Brain

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="835" height="476" viewBox="0 0 835 476" role="img" aria-label="keyprobe">
+<title>keyprobe</title>
+<rect width="835" height="476" rx="10" fill="#0d1117"/>
+<rect x="0.5" y="0.5" width="834" height="475" rx="10" fill="none" stroke="#30363d"/>
+<line x1="0" y1="34" x2="835" y2="34" stroke="#21262d"/>
+<circle cx="20" cy="17" r="5.5" fill="#30363d"/>
+<circle cx="38" cy="17" r="5.5" fill="#30363d"/>
+<circle cx="56" cy="17" r="5.5" fill="#30363d"/>
+<text x="417.5" y="21.5" text-anchor="middle" style="font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#8b949e">keyprobe</text>
+<g style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;font-size:13px" xml:space="preserve">
+<text y="54"><tspan x="22.0" style="fill:#7ee787">$ </tspan><tspan x="37.7" style="fill:#f0f6fc;font-weight:600">keyprobe --env OPENAI_API_KEY</tspan></text>
+<text y="74"><tspan x="22.0" style="fill:#8b949e">Auto-detected: </tspan><tspan x="139.4" style="fill:#56d4dd">openai</tspan></text>
+<text y="94"><tspan x="22.0" style="fill:#f0f6fc;font-weight:600">Provider:     </tspan><tspan x="131.6" style="fill:#56d4dd">OpenAI</tspan></text>
+<text y="114"><tspan x="22.0" style="fill:#f0f6fc;font-weight:600">Key:          </tspan><tspan x="131.6" style="fill:#8b949e">sk-proj-…Lm2B</tspan></text>
+<text y="134"><tspan x="22.0" style="fill:#f0f6fc;font-weight:600">Source:       </tspan><tspan x="131.6" style="fill:#8b949e">$OPENAI_API_KEY</tspan></text>
+<text y="154"><tspan x="22.0" style="fill:#f0f6fc;font-weight:600">Key type:     </tspan><tspan x="131.6" style="fill:#c9d1d9">Project key</tspan></text>
+<text y="174"><tspan x="22.0" style="fill:#f0f6fc;font-weight:600">Status:       </tspan><tspan x="131.6" style="fill:#3fb950">✓ VALID</tspan></text>
+<text y="194"><tspan x="22.0" style="fill:#f0f6fc;font-weight:600">Tested:       </tspan><tspan x="131.6" style="fill:#8b949e">gpt-4.1-nano (1-token completion to check quota)</tspan></text>
+<text y="214"><tspan x="22.0" style="fill:#f0f6fc;font-weight:600">Org:          </tspan><tspan x="131.6" style="fill:#8b949e">acme-inc-x7k2p9</tspan></text>
+<text y="234"><tspan x="22.0" style="fill:#f0f6fc;font-weight:600">Project:      </tspan><tspan x="131.6" style="fill:#8b949e">proj_Xw3kT9qLbV2nR8sY</tspan></text>
+<text y="274"><tspan x="22.0" style="fill:#f0f6fc;font-weight:600">Capabilities:</tspan></text>
+<text y="294"><tspan x="37.7" style="fill:#3fb950">✓</tspan><tspan x="45.5" style="fill:#c9d1d9">  Chat / reasoning               </tspan><tspan x="303.7" style="fill:#8b949e">61 models: o4-mini-2025-04-16, o4-mini, o3-pro, +58 more</tspan></text>
+<text y="314"><tspan x="37.7" style="fill:#3fb950">✓</tspan><tspan x="45.5" style="fill:#c9d1d9">  Realtime / audio               </tspan><tspan x="303.7" style="fill:#8b949e">14 models: whisper-1, tts-1-hd, tts-1, +11 more</tspan></text>
+<text y="334"><tspan x="37.7" style="fill:#3fb950">✓</tspan><tspan x="45.5" style="fill:#c9d1d9">  Image generation               </tspan><tspan x="303.7" style="fill:#8b949e">3 models: gpt-image-1, dall-e-3, dall-e-2</tspan></text>
+<text y="354"><tspan x="37.7" style="fill:#f85149">✗</tspan><tspan x="45.5" style="fill:#c9d1d9">  Video generation               </tspan><tspan x="303.7" style="fill:#8b949e">none available to this key</tspan></text>
+<text y="374"><tspan x="37.7" style="fill:#3fb950">✓</tspan><tspan x="45.5" style="fill:#c9d1d9">  Embeddings                     </tspan><tspan x="303.7" style="fill:#8b949e">3 models: text-embedding-ada-002, text-embedding-3-small, +1 more</tspan></text>
+<text y="394"><tspan x="37.7" style="fill:#3fb950">✓</tspan><tspan x="45.5" style="fill:#c9d1d9">  Moderation                     </tspan><tspan x="303.7" style="fill:#8b949e">2 models: omni-moderation-latest, omni-moderation-2024-09-26</tspan></text>
+<text y="414"><tspan x="37.7" style="fill:#3fb950">✓</tspan><tspan x="45.5" style="fill:#c9d1d9">  Assistants API                 </tspan><tspan x="303.7" style="fill:#8b949e">Stateful assistant threads with tools</tspan></text>
+<text y="434"><tspan x="37.7" style="fill:#f85149">✗</tspan><tspan x="45.5" style="fill:#c9d1d9">  Fine-tuning                    </tspan><tspan x="303.7" style="fill:#8b949e">Custom model training jobs</tspan></text>
+</g></svg>

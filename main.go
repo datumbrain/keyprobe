@@ -243,7 +243,7 @@ func run(args []string) int {
 	inputs = dedupe(inputs)
 
 	if !jsonOut && skipped > 0 {
-		fmt.Fprintln(os.Stderr, dim(fmt.Sprintf("Skipped %d value(s) that do not look like AI API keys.", skipped)))
+		fmt.Fprintln(os.Stderr, dim(fmt.Sprintf("Skipped %d value(s) that are not AI API keys, or are placeholders.", skipped)))
 	}
 	if len(inputs) == 0 {
 		if batchMode {

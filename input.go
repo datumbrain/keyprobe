@@ -136,6 +136,10 @@ func parseKeyLines(r io.Reader, sourceName string, trusted bool) ([]keyInput, in
 		if value == "" {
 			continue
 		}
+		if isPlaceholder(value) {
+			skipped++
+			continue
+		}
 		in, ok := resolveInput(name, value, fmt.Sprintf("%s:%d", sourceName, n), trusted)
 		if !ok {
 			skipped++
@@ -144,6 +148,21 @@ func parseKeyLines(r io.Reader, sourceName string, trusted bool) ([]keyInput, in
 		inputs = append(inputs, in)
 	}
 	return inputs, skipped, sc.Err()
+}
+
+// placeholderMarks appear in template values such as "your-api-key-here",
+// "sk-...." or "${OPENAI_API_KEY}", never in real keys. Each is long or
+// unusual enough not to turn up by chance in a random key.
+var placeholderMarks = []string{
+	"your", "here", "xxxx", "change", "placeholder", "example", "sample",
+	"replace", "dummy", "insert", "redacted", "fake", "todo",
+	"...", "<", ">", "${", "{{",
+}
+
+// isPlaceholder reports whether a value found in a file is a stand-in for a
+// key rather than a key, so it is never sent to a provider.
+func isPlaceholder(v string) bool {
+	return containsAny(strings.ToLower(v), placeholderMarks...)
 }
 
 var skipDirs = map[string]bool{

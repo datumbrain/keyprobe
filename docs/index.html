@@ -239,13 +239,14 @@
           <div class="kicker">03 / scanning</div>
           <h2>Scan a project without leaking its other secrets.</h2>
         </div>
-        <p><code>keyprobe --scan .</code> walks your .env files, skipping templates and folders like node_modules, and checks keys several at a time. A value is only ever sent to a provider when one of three rules says it belongs there.</p>
+        <p><code>keyprobe --scan .</code> walks your .env files, skipping templates and folders like node_modules, and checks keys several at a time. A value is only ever sent to a provider when one of three rules says it belongs there, and it is not a placeholder.</p>
       </div>
       <div class="split">
         <ol class="rules">
           <li><div><strong>It has the provider's own prefix.</strong> <code>sk-ant-</code>, <code>gsk_</code>, <code>tvly-</code> and the like. Short prefixes are matched with their full shape, so a Stripe <code>sk_live_</code> key never goes to ElevenLabs.</div></li>
           <li><div><strong>Its variable name names the provider.</strong> <code>MISTRAL_API_KEY</code> or <code>COHERE_API_KEY</code>, for providers whose keys have no prefix. Azure OpenAI keys are left alone.</div></li>
           <li><div><strong>You passed it yourself.</strong> A bare key on the command line or on stdin is checked as given.</div></li>
+          <li><div><strong>Placeholders never count.</strong> Template values like <code>your-api-key-here</code>, <code>sk-....</code> or <code>${OPENAI_KEY}</code> are skipped, whatever their name.</div></li>
         </ol>
         <div class="envfile">
           <div class="bar">api/.env</div>

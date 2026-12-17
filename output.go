@@ -133,7 +133,7 @@ func statusShort(s Status) string {
 func printBatch(w io.Writer, results []ValidationResult) {
 	srcW := len("SOURCE")
 	for _, r := range results {
-		if l := len([]rune(r.Source)); l > srcW {
+		if l := len([]rune(displayPath(r.Source))); l > srcW {
 			srcW = l
 		}
 	}
@@ -151,7 +151,7 @@ func printBatch(w io.Writer, results []ValidationResult) {
 			note = r.Details[0].Key + ": " + r.Details[0].Value
 		}
 		fmt.Fprintf(w, "%s  %s  %s  %s  %s\n",
-			padRight(truncateRunes(r.Source, srcW), srcW),
+			padRight(truncateLeft(displayPath(r.Source), srcW), srcW),
 			dim(padRight(r.Key, 16)),
 			cyan(padRight(providerLabel(r.Provider), 14)),
 			statusShort(r.Status),
@@ -174,6 +174,23 @@ func printBatch(w io.Writer, results []ValidationResult) {
 		noun = "key"
 	}
 	fmt.Fprintf(w, "\n%d %s: %s\n", len(results), noun, strings.Join(parts, ", "))
+}
+
+// displayPath shortens a source for the table: the home directory becomes ~.
+func displayPath(src string) string {
+	if home, err := os.UserHomeDir(); err == nil && home != "" && strings.HasPrefix(src, home+string(os.PathSeparator)) {
+		return "~" + src[len(home):]
+	}
+	return src
+}
+
+// truncateLeft keeps the end of s, where a path's file name and line are.
+func truncateLeft(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return "…" + string(r[len(r)-n+1:])
 }
 
 func truncateRunes(s string, n int) string {

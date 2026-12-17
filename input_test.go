@@ -114,3 +114,38 @@ func TestScrubKey(t *testing.T) {
 		t.Fatalf("key not scrubbed: %s", r.Error)
 	}
 }
+
+func TestPlaceholdersAreSkipped(t *testing.T) {
+	env := strings.Join([]string{
+		"GEMINI_API_KEY=your-gemini-api-key-here",
+		"OPENAI_API_KEY=sk-....",
+		"ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxxxxxx",
+		"OPENAI_API_KEY=${OPENAI_KEY}",
+		"GROQ_API_KEY=<your groq key>",
+		"MISTRAL_API_KEY=changeme-changeme-changeme",
+		"ANTHROPIC_API_KEY=sk-ant-api03-Q7wAbC9dEf1Gh2Ij3Kl4Mn5Op6Qr7St8",
+	}, "\n")
+	inputs, skipped, err := parseKeyLines(strings.NewReader(env), "test.env", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(inputs) != 1 || !strings.HasPrefix(inputs[0].Key, "sk-ant-api03-Q7wA") {
+		t.Fatalf("inputs = %+v, want only the real-looking Anthropic key", inputs)
+	}
+	if skipped != 6 {
+		t.Errorf("skipped = %d, want 6", skipped)
+	}
+}
+
+func TestSourceColumnKeepsFileName(t *testing.T) {
+	src := "/Users/someone/Projects/datumbrain/cortex-platform/backend/.env:12"
+	got := truncateLeft(src, 40)
+	if len([]rune(got)) != 40 || !strings.HasSuffix(got, "backend/.env:12") || !strings.HasPrefix(got, "…") {
+		t.Errorf("truncateLeft = %q", got)
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		if got := displayPath(filepath.Join(home, "code", ".env") + ":3"); got != "~/code/.env:3" {
+			t.Errorf("displayPath = %q, want ~/code/.env:3", got)
+		}
+	}
+}

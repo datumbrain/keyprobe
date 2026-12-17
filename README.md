@@ -112,7 +112,9 @@ A value is sent to a provider only when one of these is true:
 2. Its variable name names the provider and looks like a credential (`MISTRAL_API_KEY`).
 3. You passed it as a bare key yourself.
 
-Everything else, such as `DATABASE_URL`, `SESSION_SECRET` or a Stripe `sk_live_` key, is skipped and never leaves your machine. `AZURE_OPENAI_*` keys are skipped too, because they don't work against api.openai.com. The skipped values are counted, never printed.
+Everything else, such as `DATABASE_URL`, `SESSION_SECRET` or a Stripe `sk_live_` key, is skipped and never leaves your machine. `AZURE_OPENAI_*` keys are skipped too, because they don't work against api.openai.com. So are placeholders such as `your-api-key-here`, `sk-....`, `<your key>` or `${OPENAI_KEY}`. The skipped values are counted, never printed.
+
+In the table, long paths are shortened from the left, so the file name and line number always show, and your home directory is shown as `~`.
 
 With several keys, the output is a table, or a JSON array with `--output json`. The exit code is the highest code of any key.
 

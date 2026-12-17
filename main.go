@@ -10,12 +10,19 @@ import (
 	"sync"
 )
 
-var version = func() string {
-	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
-		return strings.TrimPrefix(info.Main.Version, "v")
+// version is stamped at release time with -ldflags "-X main.version=...".
+// A go install build has none, so it falls back to the module version.
+var version = ""
+
+func init() {
+	if version != "" {
+		return
 	}
-	return "dev"
-}()
+	version = "dev"
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		version = strings.TrimPrefix(info.Main.Version, "v")
+	}
+}
 
 // Exit codes
 const (

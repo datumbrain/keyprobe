@@ -8,3 +8,6 @@ keyprobe
 .idea/
 .vscode/
 *.swp
+
+# Build output
+dist/

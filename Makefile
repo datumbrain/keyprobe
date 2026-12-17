@@ -61,10 +61,14 @@ site:
 release:
 	@scripts/release.sh
 
-## tap: republish the Homebrew formula for TAG (e.g. make tap TAG=v1.0.4.261217)
+## tap: republish the Homebrew formula for the latest release (or TAG=v1.0.4.261217)
 tap:
-	@test -n "$(TAG)" || { echo "usage: make tap TAG=<release tag>"; exit 1; }
-	scripts/update-tap.sh $(TAG)
+	@tag="$(TAG)"; \
+	if [ -z "$$tag" ]; then \
+		tag="$$(gh release view --repo datumbrain/keyprobe --json tagName --jq .tagName)" || exit 1; \
+	fi; \
+	echo "==> Updating tap for $$tag"; \
+	scripts/update-tap.sh "$$tag"
 
 ## clean: remove build output
 clean:

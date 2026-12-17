@@ -56,6 +56,11 @@ if ! gh auth status >/dev/null 2>&1; then
 	exit 1
 fi
 
+# gh resolves the repository from the git remote, but the release is built in
+# a temporary clone whose origin is a local path, so name it explicitly.
+GH_REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+export GH_REPO
+
 if [ -n "$(git status --porcelain)" ]; then
 	echo "==> Ignoring uncommitted changes; releasing committed files only"
 fi
@@ -182,6 +187,7 @@ RELEASE_DIR="$(mktemp -d)"
 trap 'rm -rf "$RELEASE_DIR"' EXIT
 echo "==> Preparing committed source ${RELEASE_COMMIT:0:7}"
 git clone --quiet --no-hardlinks --no-checkout "$SOURCE_ROOT" "$RELEASE_DIR/source"
+git -C "$RELEASE_DIR/source" remote set-url origin "$(git remote get-url origin)"
 cd "$RELEASE_DIR/source"
 git checkout --quiet --detach "$RELEASE_COMMIT"
 

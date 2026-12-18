@@ -1,7 +1,6 @@
 # keyprobe
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/datumbrain/keyprobe.svg)](https://pkg.go.dev/github.com/datumbrain/keyprobe)
-[![Go Report Card](https://goreportcard.com/badge/github.com/datumbrain/keyprobe)](https://goreportcard.com/report/github.com/datumbrain/keyprobe)
 [![Release](https://img.shields.io/github/v/release/datumbrain/keyprobe)](https://github.com/datumbrain/keyprobe/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 

@@ -77,12 +77,16 @@ func validateOpenAI(key string) ValidationResult {
 	}
 
 	// A 1-token completion is the only way to see whether the account has quota.
-	model := firstPresent(ids, "gpt-4.1-nano", "gpt-4o-mini", "gpt-4.1-mini", "gpt-3.5-turbo")
+	// gpt-4o, gpt-4o-mini, gpt-4.1 and gpt-4.1-mini retire on 2027-01-14, so
+	// they are not used here: once gone, the check would fail with
+	// model_not_found instead of reporting quota.
+	model := firstPresent(ids, "gpt-4.1-nano", "gpt-5-nano", "gpt-3.5-turbo")
 	if model == "" && custom && len(ids) > 0 {
 		model = ids[len(ids)-1]
 	}
 	if model == "" {
-		model = "gpt-4o-mini"
+		// Restricted keys cannot list models, so fall back to one that stays.
+		model = "gpt-4.1-nano"
 	}
 	res.Tested = model + " (1-token completion to check quota)"
 
